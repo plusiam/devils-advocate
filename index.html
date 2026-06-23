@@ -276,6 +276,33 @@
     100% { transform: translate(-50%,-55%) scale(1.1); opacity: 0; }
   }
 
+  /* ⭐ 명장면 축포(폭죽) 연출 — 중앙 배너 + 방사형 파티클 */
+  .star-banner {
+    position: fixed; left: 50%; top: 30%; z-index: 70;
+    transform: translate(-50%, -50%);
+    font-family: var(--font-title); white-space: nowrap; pointer-events: none;
+    font-size: clamp(2.4rem, 9vmin, 6rem); color: var(--orange);
+    text-shadow: 0 0 28px rgba(255,159,67,.85), 0 0 54px rgba(37,208,189,.45);
+    animation: starBanner 1.1s ease-out forwards;
+  }
+  @keyframes starBanner {
+    0% { transform: translate(-50%,-50%) scale(.4); opacity: 0; }
+    20% { transform: translate(-50%,-50%) scale(1.15); opacity: 1; }
+    45% { transform: translate(-50%,-50%) scale(1); opacity: 1; }
+    100% { transform: translate(-50%,-62%) scale(1); opacity: 0; }
+  }
+  .confetti {
+    position: fixed; z-index: 69; pointer-events: none;
+    font-size: clamp(1rem, 2.8vmin, 2rem);
+    transform: translate(-50%, -50%);
+    animation: confettiFly 1.2s ease-out forwards;
+  }
+  @keyframes confettiFly {
+    0% { transform: translate(-50%,-50%) scale(.3) rotate(0deg); opacity: 0; }
+    12% { opacity: 1; }
+    100% { transform: translate(calc(-50% + var(--cx)), calc(-50% + var(--cy))) scale(1.1) rotate(var(--cr)); opacity: 0; }
+  }
+
   /* ===== 승리(악마의 패) 오버레이 ===== */
   .win-overlay {
     position: fixed; inset: 0; z-index: 80;
@@ -386,7 +413,7 @@
 
   /* ===== 모션 최소화 존중 ===== */
   @media (prefers-reduced-motion: reduce) {
-    .shake, .heart.breaking, .win-hero, .fly-heart, .burst-heart, .shield-pop, .star-pop { animation: none !important; }
+    .shake, .heart.breaking, .win-hero, .fly-heart, .burst-heart, .shield-pop, .star-pop, .star-banner, .confetti { animation: none !important; }
     .hit-btn, .heart, .char .emoji { transition: none !important; }
   }
 </style>
@@ -803,7 +830,7 @@
     pushHistory();
     state.highlightCount += 1;
     render();
-    starPop();
+    starCelebrate();
     toast('⭐ 명장면! 깊은 설득을 인정합니다.');
   }
 
@@ -868,7 +895,33 @@
     p.addEventListener('animationend', () => p.remove(), { once: true });
   }
   function shieldPop() { popOver(el.devilEmoji, '🛡', 'shield-pop'); } // 악마가 버티는 위치
-  function starPop() { popOver(el.starBtn, '⭐', 'star-pop'); }
+
+  // ⭐ 명장면 축포: 중앙 배너 + 방사형 폭죽으로 명장면 설득을 크게 축하
+  function starCelebrate() {
+    const banner = document.createElement('div');
+    banner.className = 'star-banner';
+    banner.textContent = '⭐ 명장면! ⭐';
+    document.body.appendChild(banner);
+    banner.addEventListener('animationend', () => banner.remove(), { once: true });
+    if (reduced()) { setTimeout(() => banner.remove(), 900); return; } // 모션 최소화: 배너만 잠깐
+    const glyphs = ['⭐', '✨', '🎉', '🍊', '💚', '💛'];
+    const ox = window.innerWidth / 2, oy = window.innerHeight * 0.42; // 화면 중앙 상단에서 방사
+    const N = 22;
+    for (let i = 0; i < N; i++) {
+      const ang = (i / N) * Math.PI * 2 + (Math.random() - 0.5) * 0.5;
+      const dist = 120 + Math.random() * 240;
+      const p = document.createElement('div');
+      p.className = 'confetti';
+      p.textContent = glyphs[i % glyphs.length];
+      p.style.left = ox + 'px'; p.style.top = oy + 'px';
+      p.style.setProperty('--cx', (Math.cos(ang) * dist).toFixed(0) + 'px');
+      p.style.setProperty('--cy', (Math.sin(ang) * dist).toFixed(0) + 'px');
+      p.style.setProperty('--cr', ((Math.random() - 0.5) * 720).toFixed(0) + 'deg');
+      p.style.animationDelay = (Math.random() * 0.08).toFixed(2) + 's';
+      document.body.appendChild(p);
+      p.addEventListener('animationend', () => p.remove(), { once: true });
+    }
+  }
 
   function winBurst() {
     if (reduced()) return;
