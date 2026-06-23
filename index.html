@@ -40,10 +40,10 @@
     font-family: var(--font-body);
     color: var(--text);
     background: radial-gradient(120% 120% at 50% 0%, var(--bg-night-2) 0%, var(--bg-night) 60%);
-    min-height: 100dvh;
-    display: flex;
-    flex-direction: column;
-    overflow-x: hidden;
+    height: 100dvh;            /* 뷰포트에 못박아 세로 스크롤 차단 */
+    overflow: hidden;
+    display: grid;
+    grid-template-rows: auto 1fr auto;  /* 헤더 / 플레이(무대+콘솔) / 슬림 카운터바 */
   }
 
   button { font-family: var(--font-body); cursor: pointer; }
@@ -72,12 +72,21 @@
   }
   .icon-btn:hover { background: #2f2363; }
 
-  /* ===== 무대(stage) ===== */
+  /* ===== 플레이 영역: 좌(무대) | 우(치유 콘솔) 좌우 분할 ===== */
+  .play {
+    min-height: 0;            /* 자식이 줄어들 수 있게(높이 잠금 핵심) */
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    gap: clamp(.5rem, 1.5vw, 1.2rem);
+    padding: clamp(.5rem, 1.5vw, 1.2rem);
+    overflow: hidden;
+  }
+
+  /* 좌측 무대: 하트 줄 / 악마–카드–주인공 대치 */
   .stage {
-    flex: 1;
-    display: flex; flex-direction: column;
-    gap: clamp(.6rem, 1.6vw, 1.4rem);
-    padding: clamp(.6rem, 2vw, 1.8rem);
+    min-height: 0; overflow: hidden;
+    display: grid; grid-template-rows: auto 1fr;
+    gap: clamp(.4rem, 1.2vw, 1rem);
   }
 
   /* 생명 하트 줄 */
@@ -85,7 +94,7 @@
   .life-label { font-family: var(--font-title); color: var(--life); font-size: clamp(1rem, 2.4vw, 1.7rem); }
   .hearts { display: flex; gap: clamp(.15rem, .8vw, .5rem); justify-content: center; }
   .heart {
-    font-size: clamp(1.6rem, 4.2vw, 3.2rem); line-height: 1;
+    font-size: clamp(1.3rem, 4vmin, 2.4rem); line-height: 1;
     color: var(--life); text-shadow: 0 0 12px rgba(214,57,143,.55);
     transition: color .25s, opacity .25s, transform .2s;
   }
@@ -100,16 +109,15 @@
 
   /* 아레나: 악마 | 카드 | 주인공 */
   .arena {
-    flex: 1;
     display: grid;
-    grid-template-columns: 1fr minmax(0, 1.4fr) 1fr;
+    grid-template-columns: 1fr minmax(0, 1.5fr) 1fr;
     align-items: center;
     gap: clamp(.5rem, 2vw, 2rem);
-    min-height: 0;
+    min-height: 0; height: 100%;
   }
   .char { text-align: center; display: flex; flex-direction: column; gap: .4rem; align-items: center; }
   .char .emoji {
-    font-size: clamp(3.5rem, 13vw, 9rem); line-height: 1;
+    font-size: clamp(2.5rem, 11vmin, 6.5rem); line-height: 1;
     transition: filter .35s, transform .35s, opacity .35s;
   }
   .char .name {
@@ -120,22 +128,25 @@
   .protagonist .name { color: var(--orange); }
 
   /* 유혹 카드(말풍선) */
-  .card-area { display: flex; flex-direction: column; align-items: center; gap: clamp(.5rem, 1.4vw, 1rem); min-width: 0; width: 100%; }
+  .card-area { display: flex; flex-direction: column; align-items: center; gap: clamp(.4rem, 1vw, .8rem); min-width: 0; min-height: 0; width: 100%; height: 100%; }
   .speech-card {
     position: relative;
     background: var(--card-bg); color: var(--ink);
     border-radius: 22px;
-    padding: clamp(1rem, 3vw, 2.2rem) clamp(1.2rem, 3.5vw, 2.6rem);
-    width: 100%; max-width: 720px; min-height: clamp(6rem, 18vh, 12rem);
+    padding: clamp(1rem, 3vmin, 2.2rem) clamp(1.2rem, 3.5vmin, 2.6rem);
+    width: 100%; max-width: 720px;
+    flex: 1 1 0; min-height: 0;          /* 남는 세로를 카드가 흡수, 필요 시 줄어듦 */
     display: flex; flex-direction: column; justify-content: center; gap: .8rem;
     box-shadow: 0 14px 40px rgba(0,0,0,.45);
+    overflow: hidden;
   }
   .speech-card::after { /* 말풍선 꼬리 */
     content: ''; position: absolute; left: 50%; bottom: -16px; transform: translateX(-50%);
     border: 16px solid transparent; border-top-color: var(--card-bg); border-bottom: 0;
   }
   .speech-text {
-    font-size: clamp(1.25rem, 3.4vw, 2.4rem); line-height: 1.4; word-break: keep-all;
+    font-size: clamp(1.1rem, 3vmin, 2.4rem); line-height: 1.4; word-break: keep-all;
+    overflow-y: auto; max-height: 100%;   /* 긴 유혹 대사는 여기서만 스크롤(무스크롤 보장 핵심) */
   }
   .speech-tag {
     align-self: flex-start;
@@ -146,7 +157,7 @@
   .speech-card.empty { background: #2a2150; color: var(--text-dim); box-shadow: none; }
   .speech-card.empty::after { border-top-color: #2a2150; }
 
-  .card-nav { display: flex; align-items: center; justify-content: center; gap: clamp(.6rem, 2vw, 1.6rem); }
+  .card-nav { display: flex; align-items: center; justify-content: center; gap: clamp(.6rem, 2vw, 1.6rem); flex: 0 0 auto; }
   .card-nav button {
     background: #241a4d; color: var(--text); border: 1px solid var(--panel-line);
     border-radius: 12px; font-size: clamp(.85rem, 1.8vw, 1.15rem); padding: .5em 1em;
@@ -155,60 +166,76 @@
   .card-nav button:disabled { opacity: .35; cursor: not-allowed; }
   .card-count { font-family: var(--font-title); font-size: clamp(1rem, 2.4vw, 1.6rem); color: var(--text-dim); min-width: 4.5em; text-align: center; }
 
-  /* 즉석 카드 추가 */
-  .quick-add { display: flex; gap: .5rem; width: 100%; max-width: 720px; }
+  /* 즉석 카드 추가 (무대 하단에 작게 유지 — 기획서 §3 즉석 입력) */
+  .quick-add { display: flex; gap: .4rem; width: 100%; max-width: 720px; flex: 0 0 auto; }
   .quick-add input {
     flex: 1; background: #221a47; color: var(--text);
-    border: 1px solid var(--panel-line); border-radius: 12px;
-    padding: .6em .9em; font-size: clamp(.9rem, 1.8vw, 1.1rem); font-family: var(--font-body);
+    border: 1px solid var(--panel-line); border-radius: 10px;
+    padding: .4em .7em; font-size: clamp(.8rem, 1.6vmin, 1rem); font-family: var(--font-body);
   }
   .quick-add button {
-    background: var(--teal); color: #04302b; border: 0; border-radius: 12px; font-weight: 700;
-    padding: .6em 1.1em; font-size: clamp(.9rem, 1.8vw, 1.1rem);
+    background: var(--teal); color: #04302b; border: 0; border-radius: 10px; font-weight: 700;
+    padding: .4em .9em; font-size: clamp(.8rem, 1.6vmin, 1rem);
   }
 
-  /* ===== 하단 액션 바 ===== */
-  .actionbar {
-    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
-    gap: 1rem; padding: clamp(.6rem, 1.6vw, 1.2rem) clamp(.8rem, 2vw, 1.6rem);
-    border-top: 1px solid var(--panel-line);
+  /* ===== 우측 치유 콘솔(조작부 한 기둥) ===== */
+  .console {
+    min-height: 0; overflow: hidden;
+    display: flex; flex-direction: column;
+    gap: clamp(.4rem, 1.2vh, .9rem);
+    padding: clamp(.5rem, 1.4vw, 1rem);
+    background: linear-gradient(180deg, rgba(37,208,189,.07), rgba(37,208,189,.02));
+    border: 1px solid #294a4a; border-radius: 18px;
   }
-  .tally { display: flex; flex-direction: column; gap: .3rem; align-items: flex-start; }
-  .success-count { font-family: var(--font-title); color: var(--teal-soft); font-size: clamp(1rem, 2.4vw, 1.6rem); }
-  .highlight-count { font-family: var(--font-title); color: var(--orange); font-size: clamp(.95rem, 2.2vw, 1.4rem); }
-  .star-btn {
-    margin-top: .15rem; align-self: flex-start;
-    background: #241a4d; color: var(--orange-soft); border: 1px solid var(--orange);
-    border-radius: 12px; font-size: clamp(.85rem, 1.8vw, 1.1rem); padding: .45em .9em;
+  .console > button { width: 100%; }
+
+  /* 콘솔 상단: 되돌리기는 한 단계 작게·약하게(오조작 방지 위계) */
+  .undo-btn {
+    background: #241a4d; color: var(--text-dim); border: 1px solid var(--panel-line);
+    border-radius: 12px; font-size: clamp(.85rem, 1.9vmin, 1.15rem); padding: .45em 1em;
   }
-  .star-btn:hover:not(:disabled) { background: #34254f; }
-  .star-btn:disabled { opacity: .35; cursor: not-allowed; }
-  .center-actions { display: flex; align-items: center; gap: clamp(.5rem, 1.5vw, 1rem); flex-wrap: wrap; justify-content: center; }
+  .undo-btn:hover:not(:disabled) { background: #2f2363; }
+  .undo-btn:disabled { opacity: .35; cursor: not-allowed; }
+
   .shield-btn {
     background: #2a2150; color: var(--orange-soft); border: 1px solid #6a4a2a;
-    border-radius: 16px; font-family: var(--font-title);
-    font-size: clamp(1rem, 2.4vw, 1.5rem); padding: clamp(.45em, 1.1vw, .6em) clamp(.9em, 2vw, 1.4em);
+    border-radius: 14px; font-family: var(--font-title);
+    font-size: clamp(1rem, 2.4vmin, 1.4rem); padding: clamp(.5em, 1.2vh, .8em) 1em;
   }
   .shield-btn:hover:not(:disabled) { background: #3a2c1a; border-color: var(--orange); }
   .shield-btn:disabled { opacity: .4; cursor: not-allowed; }
+
+  .star-btn {
+    background: #241a4d; color: var(--orange-soft); border: 1px solid var(--orange);
+    border-radius: 14px; font-family: var(--font-title);
+    font-size: clamp(.95rem, 2.2vmin, 1.3rem); padding: clamp(.45em, 1vh, .7em) 1em;
+  }
+  .star-btn:hover:not(:disabled) { background: #34254f; }
+  .star-btn:disabled { opacity: .35; cursor: not-allowed; }
+
+  /* 적중: 콘솔 중앙~하단 도달밴드에 풀폭·최대 크기(가장 빈번한 핵심 동작) */
   .hit-btn {
+    margin-top: auto;
     background: linear-gradient(180deg, var(--teal) 0%, #16b3a2 100%);
     color: #04302b; border: 0; border-radius: 18px; font-weight: 700;
     font-family: var(--font-title);
-    font-size: clamp(1.2rem, 3.2vw, 2.4rem);
-    padding: clamp(.5em, 1.4vw, .7em) clamp(1.1em, 3vw, 2em);
+    font-size: clamp(1.3rem, 3.4vmin, 2.4rem);
+    min-height: clamp(3.4rem, 16vh, 7rem);
+    padding: clamp(.4em, 1vh, .7em) clamp(1rem, 2vw, 1.6rem);
     box-shadow: 0 10px 28px rgba(37,208,189,.4);
     transition: transform .08s;
   }
   .hit-btn:hover { transform: translateY(-2px); }
   .hit-btn:active { transform: translateY(1px); }
   .hit-btn:disabled { filter: grayscale(.7) brightness(.7); cursor: not-allowed; box-shadow: none; transform: none; }
-  .undo-btn {
-    background: #241a4d; color: var(--text); border: 1px solid var(--panel-line);
-    border-radius: 14px; font-size: clamp(.9rem, 1.9vw, 1.2rem); padding: .55em 1em;
+
+  /* ===== 하단 슬림 카운터 바 ===== */
+  .counterbar {
+    display: flex; align-items: center; justify-content: center; gap: clamp(1rem, 4vw, 3rem);
+    padding: clamp(.3rem, 1vh, .7rem) 1rem; border-top: 1px solid var(--panel-line);
   }
-  .undo-btn:hover:not(:disabled) { background: #2f2363; }
-  .undo-btn:disabled { opacity: .35; cursor: not-allowed; }
+  .success-count { font-family: var(--font-title); color: var(--teal-soft); font-size: clamp(1rem, 2.4vmin, 1.5rem); }
+  .highlight-count { font-family: var(--font-title); color: var(--orange); font-size: clamp(.95rem, 2.2vmin, 1.4rem); }
 
   /* ===== 흔들림 연출 ===== */
   .shake { animation: shake .35s ease; }
@@ -342,13 +369,19 @@
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
   .toast.err { border-color: var(--life); color: #ffd5ea; }
 
-  /* ===== 반응형: 좁은 화면에서 세로 적층 ===== */
+  /* ===== 반응형: 좁은 화면에서 세로 적층(높이 잠금 해제·스크롤 허용) ===== */
   @media (max-width: 720px) {
+    body { height: auto; min-height: 100dvh; overflow-y: auto; }
+    .play { grid-template-columns: 1fr; }
+    .stage { overflow: visible; }
     .arena { grid-template-columns: 1fr; gap: 1rem; }
     .devil { order: 1; } .card-area { order: 2; } .protagonist { order: 3; }
-    .char .emoji { font-size: clamp(3rem, 22vw, 5rem); }
-    .actionbar { flex-direction: column; gap: .8rem; text-align: center; }
-    .tally { align-items: center; }
+    .char .emoji { font-size: clamp(3rem, 16vmin, 5rem); }
+    .speech-card { flex: 0 0 auto; min-height: clamp(6rem, 28vh, 12rem); }
+    .speech-text { overflow: visible; max-height: none; }
+    .console { flex-direction: row; flex-wrap: wrap; justify-content: center; overflow: visible; }
+    .console > button { width: auto; }
+    .console > .hit-btn { order: 0; margin-top: 0; flex-basis: 100%; }
   }
 
   /* ===== 모션 최소화 존중 ===== */
@@ -370,56 +403,57 @@
     </div>
   </header>
 
-  <!-- 무대 -->
-  <main class="stage" id="stage">
-    <!-- 생명 하트 줄 -->
-    <div class="life-wrap">
-      <span class="life-label">악마의 생명</span>
-      <div class="hearts" id="hearts" aria-label="악마의 생명"></div>
-    </div>
-
-    <!-- 아레나 -->
-    <div class="arena">
-      <div class="char devil">
-        <div class="emoji" id="devilEmoji">😈</div>
-        <div class="name" id="devilName">유혹의 악마</div>
+  <!-- 플레이 영역: 좌(무대) | 우(치유 콘솔) -->
+  <main class="play">
+    <!-- 좌측 무대: 하트 줄 + 악마–카드–주인공 대치 -->
+    <section class="stage" id="stage">
+      <div class="life-wrap">
+        <span class="life-label">악마의 생명</span>
+        <div class="hearts" id="hearts" aria-label="악마의 생명"></div>
       </div>
 
-      <div class="card-area">
-        <div class="speech-card" id="speechCard">
-          <div class="speech-text" id="speechText"></div>
-          <span class="speech-tag" id="speechTag" hidden></span>
+      <div class="arena">
+        <div class="char devil">
+          <div class="emoji" id="devilEmoji">😈</div>
+          <div class="name" id="devilName">유혹의 악마</div>
         </div>
-        <div class="card-nav">
-          <button id="prevCard">◀ 이전 유혹</button>
-          <span class="card-count" id="cardCount">0 / 0</span>
-          <button id="nextCard">다음 유혹 ▶</button>
-        </div>
-        <div class="quick-add">
-          <input type="text" id="quickAddInput" placeholder="＋ 유혹 추가 (엔터로 덱 맨 끝에 삽입)" />
-          <button id="quickAddBtn">＋ 추가</button>
-        </div>
-      </div>
 
-      <div class="char protagonist">
-        <div class="emoji" id="heroEmoji">🍊</div>
-        <div class="name" id="heroName">주인공</div>
+        <div class="card-area">
+          <div class="speech-card" id="speechCard">
+            <div class="speech-text" id="speechText" tabindex="0" aria-label="유혹 카드"></div>
+            <span class="speech-tag" id="speechTag" hidden></span>
+          </div>
+          <div class="card-nav">
+            <button id="prevCard">◀ 이전 유혹</button>
+            <span class="card-count" id="cardCount">0 / 0</span>
+            <button id="nextCard">다음 유혹 ▶</button>
+          </div>
+          <div class="quick-add">
+            <input type="text" id="quickAddInput" placeholder="＋ 유혹 추가 (엔터로 덱 맨 끝에 삽입)" />
+            <button id="quickAddBtn">＋ 추가</button>
+          </div>
+        </div>
+
+        <div class="char protagonist">
+          <div class="emoji" id="heroEmoji">🍊</div>
+          <div class="name" id="heroName">주인공</div>
+        </div>
       </div>
-    </div>
+    </section>
+
+    <!-- 우측 치유 콘솔: 조작부 한 기둥(되돌리기·버티기·명장면 / 적중은 하단 도달밴드) -->
+    <aside class="console">
+      <button class="undo-btn" id="undoBtn">↺ 되돌리기</button>
+      <button class="shield-btn" id="shieldBtn" title="악마 버티기 (S)">🛡 악마 버티기 (3)</button>
+      <button class="star-btn" id="starBtn" title="명장면 마커 (M)">⭐ 명장면</button>
+      <button class="hit-btn" id="hitBtn">💚 마음치료 적중! · 생명 −1</button>
+    </aside>
   </main>
 
-  <!-- 하단 액션 바 -->
-  <footer class="actionbar">
-    <div class="tally">
-      <span class="success-count" id="successCount">설득 성공 0번</span>
-      <span class="highlight-count" id="highlightCount">⭐ 명장면 0</span>
-      <button class="star-btn" id="starBtn" title="명장면 마커 (M)">⭐ 명장면</button>
-    </div>
-    <div class="center-actions">
-      <button class="shield-btn" id="shieldBtn" title="악마 버티기 (S)">🛡 악마 버티기 (3)</button>
-      <button class="hit-btn" id="hitBtn">💚 마음치료 적중! · 생명 −1</button>
-    </div>
-    <button class="undo-btn" id="undoBtn">↺ 되돌리기</button>
+  <!-- 하단 슬림 카운터 바 -->
+  <footer class="counterbar">
+    <span class="success-count" id="successCount">설득 성공 0번</span>
+    <span class="highlight-count" id="highlightCount">⭐ 명장면 0</span>
   </footer>
 
   <!-- 승리 오버레이 -->
