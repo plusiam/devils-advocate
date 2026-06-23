@@ -1,0 +1,1095 @@
+<!DOCTYPE html>
+<!-- 악마의 대변인 — 범용 보스전 전자칠판 도구 (단일 index.html, vanilla HTML/CSS/JS) -->
+<!-- 라이선스: CC BY-NC 4.0 — Copyright (c) 2026 룰루랄라 한기쌤 (여한기 / GitHub: plusiam) -->
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>유혹의 악마</title>
+
+<!-- 폰트는 Google Fonts만 외부 의존(Jua: 제목·연출 / 고운돋움: 본문·카드) -->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap" rel="stylesheet" />
+
+<style>
+  /* ===== 팔레트·전역 변수 ===== */
+  :root {
+    --bg-night: #0d0a1e;       /* 밤(어둠) 배경 */
+    --bg-night-2: #161033;     /* 배경 그라데이션 보조 */
+    --orange: #ff9f43;         /* 귤: 주인공·빛 */
+    --orange-soft: #ffd9a8;
+    --teal: #25d0bd;           /* 틸: 마음치료·치유 */
+    --teal-soft: #7defe1;
+    --life: #d6398f;           /* 붉은보라: 악마 생명 */
+    --life-dim: #4a2b46;       /* 깨진 하트(잃은 생명) */
+    --ink: #2a2440;            /* 카드 본문 글자 */
+    --card-bg: #fff6e9;        /* 유혹 카드(말풍선) 배경 */
+    --panel: #1d1640;          /* 모달·패널 배경 */
+    --panel-line: #34295f;
+    --text: #f3eeff;           /* 어두운 배경 위 기본 글자 */
+    --text-dim: #b9a9e0;
+    --font-title: 'Jua', sans-serif;
+    --font-body: 'Gowun Dodum', sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+
+  body {
+    font-family: var(--font-body);
+    color: var(--text);
+    background: radial-gradient(120% 120% at 50% 0%, var(--bg-night-2) 0%, var(--bg-night) 60%);
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    overflow-x: hidden;
+  }
+
+  button { font-family: var(--font-body); cursor: pointer; }
+
+  /* 키보드 포커스 가시화 */
+  :focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; border-radius: 6px; }
+
+  /* ===== 상단 바 ===== */
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 1rem; padding: clamp(.5rem, 1.2vw, 1rem) clamp(.8rem, 2vw, 1.6rem);
+    border-bottom: 1px solid var(--panel-line);
+  }
+  .brand {
+    font-family: var(--font-title);
+    font-size: clamp(1.3rem, 3vw, 2.2rem);
+    margin: 0; color: var(--orange);
+    letter-spacing: .02em;
+  }
+  .topbar-actions { display: flex; gap: .5rem; }
+  .icon-btn {
+    background: #241a4d; color: var(--text);
+    border: 1px solid var(--panel-line); border-radius: 12px;
+    font-size: clamp(.9rem, 1.8vw, 1.15rem);
+    padding: .45em .8em; line-height: 1;
+  }
+  .icon-btn:hover { background: #2f2363; }
+
+  /* ===== 무대(stage) ===== */
+  .stage {
+    flex: 1;
+    display: flex; flex-direction: column;
+    gap: clamp(.6rem, 1.6vw, 1.4rem);
+    padding: clamp(.6rem, 2vw, 1.8rem);
+  }
+
+  /* 생명 하트 줄 */
+  .life-wrap { display: flex; align-items: center; justify-content: center; gap: .8rem; flex-wrap: wrap; }
+  .life-label { font-family: var(--font-title); color: var(--life); font-size: clamp(1rem, 2.4vw, 1.7rem); }
+  .hearts { display: flex; gap: clamp(.15rem, .8vw, .5rem); justify-content: center; }
+  .heart {
+    font-size: clamp(1.6rem, 4.2vw, 3.2rem); line-height: 1;
+    color: var(--life); text-shadow: 0 0 12px rgba(214,57,143,.55);
+    transition: color .25s, opacity .25s, transform .2s;
+  }
+  .heart.broken { color: var(--life-dim); text-shadow: none; opacity: .55; }
+  .heart.breaking { animation: breakHeart .45s ease; }
+  @keyframes breakHeart {
+    0% { transform: scale(1); }
+    30% { transform: scale(1.45) rotate(-12deg); }
+    60% { transform: scale(.85) rotate(8deg); }
+    100% { transform: scale(1) rotate(0); }
+  }
+
+  /* 아레나: 악마 | 카드 | 주인공 */
+  .arena {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr minmax(0, 1.4fr) 1fr;
+    align-items: center;
+    gap: clamp(.5rem, 2vw, 2rem);
+    min-height: 0;
+  }
+  .char { text-align: center; display: flex; flex-direction: column; gap: .4rem; align-items: center; }
+  .char .emoji {
+    font-size: clamp(3.5rem, 13vw, 9rem); line-height: 1;
+    transition: filter .35s, transform .35s, opacity .35s;
+  }
+  .char .name {
+    font-family: var(--font-title);
+    font-size: clamp(1rem, 2.6vw, 1.9rem);
+  }
+  .devil .name { color: var(--life); }
+  .protagonist .name { color: var(--orange); }
+
+  /* 유혹 카드(말풍선) */
+  .card-area { display: flex; flex-direction: column; align-items: center; gap: clamp(.5rem, 1.4vw, 1rem); min-width: 0; width: 100%; }
+  .speech-card {
+    position: relative;
+    background: var(--card-bg); color: var(--ink);
+    border-radius: 22px;
+    padding: clamp(1rem, 3vw, 2.2rem) clamp(1.2rem, 3.5vw, 2.6rem);
+    width: 100%; max-width: 720px; min-height: clamp(6rem, 18vh, 12rem);
+    display: flex; flex-direction: column; justify-content: center; gap: .8rem;
+    box-shadow: 0 14px 40px rgba(0,0,0,.45);
+  }
+  .speech-card::after { /* 말풍선 꼬리 */
+    content: ''; position: absolute; left: 50%; bottom: -16px; transform: translateX(-50%);
+    border: 16px solid transparent; border-top-color: var(--card-bg); border-bottom: 0;
+  }
+  .speech-text {
+    font-size: clamp(1.25rem, 3.4vw, 2.4rem); line-height: 1.4; word-break: keep-all;
+  }
+  .speech-tag {
+    align-self: flex-start;
+    background: rgba(214,57,143,.12); color: #a32a6e;
+    border-radius: 999px; padding: .2em .9em;
+    font-size: clamp(.8rem, 1.8vw, 1.15rem);
+  }
+  .speech-card.empty { background: #2a2150; color: var(--text-dim); box-shadow: none; }
+  .speech-card.empty::after { border-top-color: #2a2150; }
+
+  .card-nav { display: flex; align-items: center; justify-content: center; gap: clamp(.6rem, 2vw, 1.6rem); }
+  .card-nav button {
+    background: #241a4d; color: var(--text); border: 1px solid var(--panel-line);
+    border-radius: 12px; font-size: clamp(.85rem, 1.8vw, 1.15rem); padding: .5em 1em;
+  }
+  .card-nav button:hover:not(:disabled) { background: #2f2363; }
+  .card-nav button:disabled { opacity: .35; cursor: not-allowed; }
+  .card-count { font-family: var(--font-title); font-size: clamp(1rem, 2.4vw, 1.6rem); color: var(--text-dim); min-width: 4.5em; text-align: center; }
+
+  /* 즉석 카드 추가 */
+  .quick-add { display: flex; gap: .5rem; width: 100%; max-width: 720px; }
+  .quick-add input {
+    flex: 1; background: #221a47; color: var(--text);
+    border: 1px solid var(--panel-line); border-radius: 12px;
+    padding: .6em .9em; font-size: clamp(.9rem, 1.8vw, 1.1rem); font-family: var(--font-body);
+  }
+  .quick-add button {
+    background: var(--teal); color: #04302b; border: 0; border-radius: 12px; font-weight: 700;
+    padding: .6em 1.1em; font-size: clamp(.9rem, 1.8vw, 1.1rem);
+  }
+
+  /* ===== 하단 액션 바 ===== */
+  .actionbar {
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+    gap: 1rem; padding: clamp(.6rem, 1.6vw, 1.2rem) clamp(.8rem, 2vw, 1.6rem);
+    border-top: 1px solid var(--panel-line);
+  }
+  .tally { display: flex; flex-direction: column; gap: .3rem; align-items: flex-start; }
+  .success-count { font-family: var(--font-title); color: var(--teal-soft); font-size: clamp(1rem, 2.4vw, 1.6rem); }
+  .highlight-count { font-family: var(--font-title); color: var(--orange); font-size: clamp(.95rem, 2.2vw, 1.4rem); }
+  .star-btn {
+    margin-top: .15rem; align-self: flex-start;
+    background: #241a4d; color: var(--orange-soft); border: 1px solid var(--orange);
+    border-radius: 12px; font-size: clamp(.85rem, 1.8vw, 1.1rem); padding: .45em .9em;
+  }
+  .star-btn:hover:not(:disabled) { background: #34254f; }
+  .star-btn:disabled { opacity: .35; cursor: not-allowed; }
+  .center-actions { display: flex; align-items: center; gap: clamp(.5rem, 1.5vw, 1rem); flex-wrap: wrap; justify-content: center; }
+  .shield-btn {
+    background: #2a2150; color: var(--orange-soft); border: 1px solid #6a4a2a;
+    border-radius: 16px; font-family: var(--font-title);
+    font-size: clamp(1rem, 2.4vw, 1.5rem); padding: clamp(.45em, 1.1vw, .6em) clamp(.9em, 2vw, 1.4em);
+  }
+  .shield-btn:hover:not(:disabled) { background: #3a2c1a; border-color: var(--orange); }
+  .shield-btn:disabled { opacity: .4; cursor: not-allowed; }
+  .hit-btn {
+    background: linear-gradient(180deg, var(--teal) 0%, #16b3a2 100%);
+    color: #04302b; border: 0; border-radius: 18px; font-weight: 700;
+    font-family: var(--font-title);
+    font-size: clamp(1.2rem, 3.2vw, 2.4rem);
+    padding: clamp(.5em, 1.4vw, .7em) clamp(1.1em, 3vw, 2em);
+    box-shadow: 0 10px 28px rgba(37,208,189,.4);
+    transition: transform .08s;
+  }
+  .hit-btn:hover { transform: translateY(-2px); }
+  .hit-btn:active { transform: translateY(1px); }
+  .hit-btn:disabled { filter: grayscale(.7) brightness(.7); cursor: not-allowed; box-shadow: none; transform: none; }
+  .undo-btn {
+    background: #241a4d; color: var(--text); border: 1px solid var(--panel-line);
+    border-radius: 14px; font-size: clamp(.9rem, 1.9vw, 1.2rem); padding: .55em 1em;
+  }
+  .undo-btn:hover:not(:disabled) { background: #2f2363; }
+  .undo-btn:disabled { opacity: .35; cursor: not-allowed; }
+
+  /* ===== 흔들림 연출 ===== */
+  .shake { animation: shake .35s ease; }
+  @keyframes shake {
+    0%,100% { transform: translateX(0); }
+    20% { transform: translateX(-9px); }
+    40% { transform: translateX(8px); }
+    60% { transform: translateX(-6px); }
+    80% { transform: translateX(4px); }
+  }
+
+  /* 날아가는 틸 하트(적중 연출) */
+  .fly-heart {
+    position: fixed; z-index: 60; pointer-events: none;
+    font-size: clamp(2rem, 5vw, 3.6rem); color: var(--teal);
+    text-shadow: 0 0 16px var(--teal-soft);
+    transform: translate(-50%, -50%);
+    animation: fly .55s ease-in forwards;
+  }
+  @keyframes fly {
+    0% { transform: translate(-50%,-50%) scale(.5); opacity: 0; }
+    18% { opacity: 1; }
+    80% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1.25); opacity: 1; }
+    100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(.2); opacity: 0; }
+  }
+
+  /* 🛡 버티기 / ⭐ 명장면 팝 연출 */
+  .shield-pop, .star-pop {
+    position: fixed; z-index: 60; pointer-events: none;
+    transform: translate(-50%,-50%); animation: popFade .75s ease-out forwards;
+  }
+  .shield-pop { font-size: clamp(2.5rem, 7vw, 5rem); filter: drop-shadow(0 0 14px var(--orange)); }
+  .star-pop { font-size: clamp(2rem, 5vw, 3.5rem); filter: drop-shadow(0 0 12px var(--orange)); }
+  @keyframes popFade {
+    0% { transform: translate(-50%,-50%) scale(.4); opacity: 0; }
+    25% { opacity: 1; }
+    60% { transform: translate(-50%,-50%) scale(1.2); opacity: 1; }
+    100% { transform: translate(-50%,-55%) scale(1.1); opacity: 0; }
+  }
+
+  /* ===== 승리(악마의 패) 오버레이 ===== */
+  .win-overlay {
+    position: fixed; inset: 0; z-index: 80;
+    display: none; flex-direction: column; align-items: center; justify-content: center; gap: clamp(1rem,3vh,2rem);
+    background: radial-gradient(120% 120% at 50% 40%, rgba(255,159,67,.18), rgba(8,5,20,.96));
+    text-align: center;
+  }
+  .win-overlay.show { display: flex; }
+  .win-title { font-family: var(--font-title); color: var(--orange); font-size: clamp(3rem, 12vw, 9rem); text-shadow: 0 0 40px rgba(255,159,67,.7); }
+  .win-hero { font-size: clamp(5rem, 18vw, 13rem); filter: drop-shadow(0 0 40px var(--orange)); animation: heroPulse 1.6s ease-in-out infinite; }
+  @keyframes heroPulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+  .win-sub { color: var(--orange-soft); font-size: clamp(1rem, 3vw, 1.8rem); }
+  .win-actions { display: flex; gap: 1rem; flex-wrap: wrap; justify-content: center; }
+  .win-restart {
+    background: var(--orange); color: #3a2200; border: 0; border-radius: 16px; font-weight: 700;
+    font-family: var(--font-title); font-size: clamp(1.1rem, 3vw, 1.8rem); padding: .6em 1.6em;
+    box-shadow: 0 10px 30px rgba(255,159,67,.45);
+  }
+  /* 승리 화면에서도 ↺ 버튼으로 직전 적중을 되돌릴 수 있게(기획서 §6) */
+  .win-undo {
+    background: #241a4d; color: var(--text); border: 1px solid var(--panel-line); border-radius: 16px;
+    font-family: var(--font-title); font-size: clamp(1rem, 2.6vw, 1.5rem); padding: .6em 1.4em;
+  }
+  .win-undo:hover { background: #2f2363; }
+  .burst-heart { position: fixed; z-index: 79; color: var(--teal); pointer-events: none; font-size: clamp(1.5rem,4vw,3rem); animation: burst 1.8s ease-out forwards; }
+  @keyframes burst { 0% { transform: translateY(0) scale(.4); opacity: 0; } 15% { opacity: 1; } 100% { transform: translateY(-60vh) scale(1.1); opacity: 0; } }
+
+  /* ===== 모달(설정·도움말) 공통 ===== */
+  .modal { position: fixed; inset: 0; z-index: 90; display: none; align-items: flex-start; justify-content: center; padding: clamp(1rem, 4vh, 3rem) 1rem; background: rgba(5,3,15,.7); overflow-y: auto; }
+  .modal.open { display: flex; }
+  .modal-box {
+    background: var(--panel); border: 1px solid var(--panel-line); border-radius: 20px;
+    width: min(760px, 100%); padding: clamp(1.2rem, 3vw, 2rem);
+    box-shadow: 0 24px 60px rgba(0,0,0,.5);
+  }
+  .modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
+  .modal-head h2 { font-family: var(--font-title); color: var(--orange); margin: 0; font-size: clamp(1.3rem, 3vw, 2rem); }
+  .close-btn { background: #241a4d; color: var(--text); border: 1px solid var(--panel-line); border-radius: 10px; font-size: 1.1rem; padding: .35em .7em; }
+
+  .field { margin-bottom: 1rem; }
+  .field > label { display: block; margin-bottom: .35rem; color: var(--text-dim); font-size: .95rem; }
+  .field input[type="text"], .field input[type="number"] {
+    width: 100%; background: #221a47; color: var(--text); border: 1px solid var(--panel-line);
+    border-radius: 10px; padding: .55em .8em; font-size: 1rem; font-family: var(--font-body);
+  }
+  .field-row { display: flex; gap: 1rem; flex-wrap: wrap; }
+  .field-row .field { flex: 1; min-width: 200px; }
+
+  /* 아바타 이모지 팔레트(교사 결정: 고정 팔레트 클릭 선택, 기본 🍊) */
+  .avatar-palette { display: flex; flex-wrap: wrap; gap: .4rem; }
+  .avatar-palette button {
+    background: #221a47; border: 2px solid transparent; border-radius: 12px;
+    font-size: 1.6rem; width: 2.4em; height: 2.4em; line-height: 1;
+  }
+  .avatar-palette button.selected { border-color: var(--orange); background: #34254f; }
+
+  .section-title { font-family: var(--font-title); color: var(--teal-soft); margin: 1.4rem 0 .6rem; font-size: 1.15rem; }
+
+  /* 카드 관리 목록 */
+  .card-rows { display: flex; flex-direction: column; gap: .5rem; }
+  .card-row { display: grid; grid-template-columns: 1fr .6fr auto; gap: .4rem; align-items: center; }
+  .card-row input { background: #221a47; color: var(--text); border: 1px solid var(--panel-line); border-radius: 10px; padding: .5em .7em; font-family: var(--font-body); font-size: .95rem; }
+  .card-row .row-actions { display: flex; gap: .25rem; }
+  .row-actions button { background: #241a4d; color: var(--text); border: 1px solid var(--panel-line); border-radius: 8px; padding: .4em .55em; font-size: .9rem; }
+  .row-actions button:hover { background: #2f2363; }
+  .card-row.add input { border-color: var(--teal); }
+  .card-row.add button { background: var(--teal); color: #04302b; border: 0; font-weight: 700; }
+  .empty-hint { color: var(--text-dim); font-size: .9rem; padding: .5rem 0; }
+
+  .io-row { display: flex; flex-wrap: wrap; gap: .6rem; }
+  .io-row button {
+    background: #241a4d; color: var(--text); border: 1px solid var(--panel-line);
+    border-radius: 12px; padding: .6em 1em; font-size: .95rem;
+  }
+  .io-row button:hover { background: #2f2363; }
+  .io-row .primary { background: var(--orange); color: #3a2200; border: 0; font-weight: 700; }
+
+  .help-list { line-height: 1.9; }
+  .help-list kbd {
+    background: #241a4d; border: 1px solid var(--panel-line); border-bottom-width: 2px;
+    border-radius: 6px; padding: .1em .5em; font-family: var(--font-body);
+  }
+
+  /* 토스트(안내·에러) */
+  .toast {
+    position: fixed; left: 50%; bottom: 2rem; transform: translateX(-50%) translateY(20px);
+    background: #241a4d; color: var(--text); border: 1px solid var(--panel-line);
+    border-radius: 12px; padding: .8em 1.3em; font-size: 1rem; z-index: 100;
+    opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s; max-width: 90vw; text-align: center;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .toast.err { border-color: var(--life); color: #ffd5ea; }
+
+  /* ===== 반응형: 좁은 화면에서 세로 적층 ===== */
+  @media (max-width: 720px) {
+    .arena { grid-template-columns: 1fr; gap: 1rem; }
+    .devil { order: 1; } .card-area { order: 2; } .protagonist { order: 3; }
+    .char .emoji { font-size: clamp(3rem, 22vw, 5rem); }
+    .actionbar { flex-direction: column; gap: .8rem; text-align: center; }
+    .tally { align-items: center; }
+  }
+
+  /* ===== 모션 최소화 존중 ===== */
+  @media (prefers-reduced-motion: reduce) {
+    .shake, .heart.breaking, .win-hero, .fly-heart, .burst-heart, .shield-pop, .star-pop { animation: none !important; }
+    .hit-btn, .heart, .char .emoji { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+
+  <!-- 상단 바 -->
+  <header class="topbar">
+    <h1 class="brand" id="brandTitle">유혹의 악마</h1>
+    <div class="topbar-actions">
+      <button class="icon-btn" id="helpBtn" title="도움말">? 도움말</button>
+      <button class="icon-btn" id="settingsBtn" title="설정">⚙ 설정</button>
+      <button class="icon-btn" id="fsBtn" title="전체화면(F)">⛶ 전체화면</button>
+    </div>
+  </header>
+
+  <!-- 무대 -->
+  <main class="stage" id="stage">
+    <!-- 생명 하트 줄 -->
+    <div class="life-wrap">
+      <span class="life-label">악마의 생명</span>
+      <div class="hearts" id="hearts" aria-label="악마의 생명"></div>
+    </div>
+
+    <!-- 아레나 -->
+    <div class="arena">
+      <div class="char devil">
+        <div class="emoji" id="devilEmoji">😈</div>
+        <div class="name" id="devilName">유혹의 악마</div>
+      </div>
+
+      <div class="card-area">
+        <div class="speech-card" id="speechCard">
+          <div class="speech-text" id="speechText"></div>
+          <span class="speech-tag" id="speechTag" hidden></span>
+        </div>
+        <div class="card-nav">
+          <button id="prevCard">◀ 이전 유혹</button>
+          <span class="card-count" id="cardCount">0 / 0</span>
+          <button id="nextCard">다음 유혹 ▶</button>
+        </div>
+        <div class="quick-add">
+          <input type="text" id="quickAddInput" placeholder="＋ 유혹 추가 (엔터로 덱 맨 끝에 삽입)" />
+          <button id="quickAddBtn">＋ 추가</button>
+        </div>
+      </div>
+
+      <div class="char protagonist">
+        <div class="emoji" id="heroEmoji">🍊</div>
+        <div class="name" id="heroName">주인공</div>
+      </div>
+    </div>
+  </main>
+
+  <!-- 하단 액션 바 -->
+  <footer class="actionbar">
+    <div class="tally">
+      <span class="success-count" id="successCount">설득 성공 0번</span>
+      <span class="highlight-count" id="highlightCount">⭐ 명장면 0</span>
+      <button class="star-btn" id="starBtn" title="명장면 마커 (M)">⭐ 명장면</button>
+    </div>
+    <div class="center-actions">
+      <button class="shield-btn" id="shieldBtn" title="악마 버티기 (S)">🛡 악마 버티기 (3)</button>
+      <button class="hit-btn" id="hitBtn">💚 마음치료 적중! · 생명 −1</button>
+    </div>
+    <button class="undo-btn" id="undoBtn">↺ 되돌리기</button>
+  </footer>
+
+  <!-- 승리 오버레이 -->
+  <div class="win-overlay" id="winOverlay" role="dialog" aria-modal="true">
+    <div class="win-hero" id="winHero">🍊</div>
+    <div class="win-title">악마의 패!</div>
+    <div class="win-sub" id="winSub">주인공이 유혹을 이겨냈다</div>
+    <div class="win-actions">
+      <button class="win-restart" id="winRestart">다시 하기</button>
+      <button class="win-undo" id="winUndo">↺ 되돌리기</button>
+    </div>
+  </div>
+
+  <!-- 설정 모달 -->
+  <div class="modal" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h2 id="settingsTitle">⚙ 설정</h2>
+        <button class="close-btn" data-close>닫기 ✕</button>
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label for="setTitle">제목</label>
+          <input type="text" id="setTitle" />
+        </div>
+        <div class="field">
+          <label for="setDevilName">악마 이름</label>
+          <input type="text" id="setDevilName" />
+        </div>
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label for="setHeroName">주인공 이름</label>
+          <input type="text" id="setHeroName" />
+        </div>
+        <div class="field">
+          <label for="setLife">생명 수 (3~9)</label>
+          <input type="number" id="setLife" min="3" max="9" />
+        </div>
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label for="setHitLabel">적중 버튼 라벨</label>
+          <input type="text" id="setHitLabel" />
+        </div>
+        <div class="field">
+          <label for="setMaxShields">악마 버티기 최대 횟수 (0~9, 0이면 끔)</label>
+          <input type="number" id="setMaxShields" min="0" max="9" />
+        </div>
+      </div>
+
+      <div class="field">
+        <label>주인공 아바타 (이모지 선택)</label>
+        <div class="avatar-palette" id="avatarPalette"></div>
+      </div>
+
+      <div class="section-title">유혹 카드 관리</div>
+      <div class="card-rows" id="cardRows"></div>
+
+      <div class="section-title">덱 입출력</div>
+      <div class="io-row">
+        <button id="exportBtn">JSON 내보내기</button>
+        <button id="importBtn">JSON 가져오기</button>
+        <button class="primary" id="sampleBtn">샘플 덱 불러오기 (연우의 도전)</button>
+        <input type="file" id="importFile" accept="application/json,.json" hidden />
+      </div>
+    </div>
+  </div>
+
+  <!-- 도움말 모달 -->
+  <div class="modal" id="helpModal" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h2 id="helpTitle">? 도움말</h2>
+        <button class="close-btn" data-close>닫기 ✕</button>
+      </div>
+      <p>악마 대변인이 유혹 카드를 읽고, 학생들의 <b>마음치료 설득</b>이 유효하면 주인공이 큰 버튼을 눌러 악마의 생명을 줄입니다. 생명이 0이 되면 <b>악마의 패</b>로 끝납니다.</p>
+      <p>설득이 약하면 <b>🛡 악마 버티기</b>로 생명을 깎지 않고 한 턴 막아 모둠이 보강하게 합니다(생명은 절대 회복되지 않고 횟수 상한이 있습니다). 뛰어난 연속질문·생각톱니에는 <b>⭐ 명장면</b> 마커로 생명과 무관하게 인정해 줍니다.</p>
+      <div class="section-title">단축키</div>
+      <div class="help-list">
+        <div><kbd>Space</kbd> 마음치료 적중 (생명 −1)</div>
+        <div><kbd>S</kbd> 악마 버티기 (생명 변화 없이 한 턴 막아냄)</div>
+        <div><kbd>M</kbd> 명장면 마커 (⭐, 생명과 무관)</div>
+        <div><kbd>Backspace</kbd> 되돌리기 (직전 동작 취소)</div>
+        <div><kbd>←</kbd> <kbd>→</kbd> 유혹 카드 넘기기</div>
+        <div><kbd>R</kbd> 다시 시작 (생명·카운트 초기화, 덱·설정 유지)</div>
+        <div><kbd>F</kbd> 전체화면</div>
+      </div>
+      <p class="empty-hint">※ 설정·입력칸에 글자를 입력 중일 때는 단축키가 잠깁니다.</p>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* =========================================================================
+   악마의 대변인 — 동작 로직 (vanilla JS, 외부 라이브러리 없음)
+   - 저장: localStorage["devils-advocate:deck"] (덱·설정만 저장)
+   - 게임 상태(state)는 저장하지 않음 → 새로고침 시 생명·카운트는 리셋(기획서 §10-4)
+   ========================================================================= */
+
+  const LS_KEY = 'devils-advocate:deck';
+  const AVATARS = ['🍊','🐯','🦊','🐰','🐻','🐼','🐨','🦁','🐸','🐧','🦄','🐢','🐬','🦉','🌟','🚀'];
+
+  /* 새 카드 id 생성(충돌 방지: c + 타임스탬프 + 랜덤) */
+  const newId = () => 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+  /* 기본 덱(첫 실행: 빈 카드 상태에서 시작) */
+  function defaultDeck() {
+    return {
+      title: '유혹의 악마',
+      protagonist: { name: '주인공', avatar: '🍊' },
+      devilName: '유혹의 악마',
+      hitLabel: '마음치료 적중!',
+      totalLife: 5,
+      maxShields: 3,   // 🛡 악마 버티기 최대 횟수(0이면 기능 끔)
+      cards: []
+    };
+  }
+
+  /* 샘플 덱: 《연우의 도전》 8장 (기획서 부록 A) */
+  function sampleDeck() {
+    return {
+      title: '유혹의 악마 · 연우의 도전',
+      protagonist: { name: '연우', avatar: '🍊' },
+      devilName: '유혹의 악마',
+      hitLabel: '마음치료 적중!',
+      totalLife: 5,
+      maxShields: 3,
+      cards: [
+        { id: newId(), text: '이번엔 무슨 수를 써서라도 1등 해야 해. 2등은 지긋지긋하잖아!', tag: '1등 집착' },
+        { id: newId(), text: '일등이를 피시방에 데려가 공부 못 하게 하면 되잖아? 머리 좋은데?', tag: '방해 작전' },
+        { id: newId(), text: '맛있는 거 사 준다고 살짝 꾀어내. 그 정도 거짓말이 뭐 어때서.', tag: '선의의 거짓말?' },
+        { id: newId(), text: "들키지만 않으면 돼. '게임 공략 적는 거야'라고 둘러대면 그만이지.", tag: '들키지만 않으면' },
+        { id: newId(), text: "엄마한테도 '머리 아파서 학원 못 갔어요' 하면 돼. 한 번쯤이야.", tag: '한 번쯤이야' },
+        { id: newId(), text: '피시방에서 게임한 건 일등이야. 안 따라왔으면 됐잖아? 네 잘못 아니야.', tag: '남 탓' },
+        { id: newId(), text: '컨닝한 것도 아니고, 결국 네가 밤새 공부해서 이긴 거야. 온전히 네 노력이라고!', tag: '결과지상주의' },
+        { id: newId(), text: '상장은 반짝이잖아. 일등이 울던 얼굴? 그냥 잊어버려. 1등이 최고야.', tag: '양심 외면' }
+      ]
+    };
+  }
+
+  /* ---- 덱 정규화(가져오기/로드 시 누락 필드 기본값 채움) ---- */
+  function normalizeDeck(raw) {
+    const d = defaultDeck();
+    if (raw && typeof raw === 'object') {
+      if (typeof raw.title === 'string' && raw.title.trim()) d.title = raw.title;
+      if (raw.protagonist && typeof raw.protagonist === 'object') {
+        if (typeof raw.protagonist.name === 'string' && raw.protagonist.name.trim()) d.protagonist.name = raw.protagonist.name;
+        if (typeof raw.protagonist.avatar === 'string' && raw.protagonist.avatar.trim()) d.protagonist.avatar = raw.protagonist.avatar;
+      }
+      if (typeof raw.devilName === 'string' && raw.devilName.trim()) d.devilName = raw.devilName;
+      if (typeof raw.hitLabel === 'string' && raw.hitLabel.trim()) d.hitLabel = raw.hitLabel;
+      const life = Number(raw.totalLife);
+      if (Number.isFinite(life)) d.totalLife = Math.min(9, Math.max(3, Math.round(life)));
+      const sh = Number(raw.maxShields);
+      if (Number.isFinite(sh)) d.maxShields = Math.min(9, Math.max(0, Math.round(sh)));
+      if (Array.isArray(raw.cards)) {
+        d.cards = raw.cards
+          .filter(c => c && typeof c.text === 'string' && c.text.trim())
+          .map(c => ({ id: (typeof c.id === 'string' && c.id) ? c.id : newId(), text: c.text, tag: (typeof c.tag === 'string') ? c.tag : '' }));
+      }
+    }
+    return d;
+  }
+
+  /* 가져오기 검증: 구조가 어긋나면 예외(기존 덱 유지) */
+  function validateImported(raw) {
+    if (!raw || typeof raw !== 'object') throw new Error('JSON 형식이 올바르지 않습니다.');
+    if (!Array.isArray(raw.cards)) throw new Error("'cards' 배열이 없습니다.");
+    const bad = raw.cards.some(c => !c || typeof c.text !== 'string' || !c.text.trim());
+    if (bad) throw new Error('일부 카드에 유혹 대사(text)가 없습니다.');
+    return normalizeDeck(raw);
+  }
+
+  /* ---- 상태 ---- */
+  let deck = normalizeDeck(loadDeck());
+  let state = makeFreshState();
+
+  function makeFreshState() {
+    return {
+      life: deck.totalLife,   // 현재 생명
+      cardIndex: 0,           // 현재 보여주는 유혹 카드
+      successCount: 0,        // 설득 성공 횟수
+      highlightCount: 0,      // ⭐ 명장면 마커(생명과 무관, 옵션 2)
+      shieldsUsed: 0,         // 🛡 악마 버티기 사용 횟수(옵션 3)
+      history: []             // 되돌리기 스냅샷: { life, successCount, highlightCount, shieldsUsed }
+    };
+  }
+
+  function loadDeck() {
+    try { return JSON.parse(localStorage.getItem(LS_KEY)); }
+    catch { return null; }
+  }
+  function saveDeck() {
+    try { localStorage.setItem(LS_KEY, JSON.stringify(deck)); }
+    catch { /* 저장 실패는 무시(시크릿 모드 등) */ }
+  }
+
+  const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ---- DOM 참조 ---- */
+  const $ = id => document.getElementById(id);
+  const el = {
+    brandTitle: $('brandTitle'), devilName: $('devilName'), devilEmoji: $('devilEmoji'),
+    heroEmoji: $('heroEmoji'), heroName: $('heroName'),
+    hearts: $('hearts'), speechCard: $('speechCard'), speechText: $('speechText'), speechTag: $('speechTag'),
+    cardCount: $('cardCount'), prevCard: $('prevCard'), nextCard: $('nextCard'),
+    quickAddInput: $('quickAddInput'), quickAddBtn: $('quickAddBtn'),
+    successCount: $('successCount'), highlightCount: $('highlightCount'),
+    starBtn: $('starBtn'), shieldBtn: $('shieldBtn'),
+    hitBtn: $('hitBtn'), undoBtn: $('undoBtn'),
+    stage: $('stage'),
+    winOverlay: $('winOverlay'), winHero: $('winHero'), winSub: $('winSub'), winRestart: $('winRestart'),
+    settingsModal: $('settingsModal'), helpModal: $('helpModal'),
+    toast: $('toast')
+  };
+
+  /* =========================================================================
+     렌더링
+     ========================================================================= */
+  function render() {
+    const won = state.life <= 0;
+
+    // 머리말·이름
+    el.brandTitle.textContent = deck.title;
+    document.title = deck.title;
+    el.devilName.textContent = deck.devilName;
+    el.heroName.textContent = deck.protagonist.name;
+    el.heroEmoji.textContent = deck.protagonist.avatar;
+    el.winHero.textContent = deck.protagonist.avatar;
+    el.winSub.textContent = `${deck.protagonist.name}이(가) 유혹을 이겨냈다`;
+    el.hitBtn.innerHTML = `💚 ${escapeHtml(deck.hitLabel)} · 생명 −1`;
+
+    renderHearts();
+
+    // 악마(어두워짐) ↔ 주인공(밝아짐) 줄다리기
+    const ratio = deck.totalLife > 0 ? Math.max(0, state.life) / deck.totalLife : 0; // 1=악마 강함, 0=패배
+    const bright = 1 - ratio;
+    el.devilEmoji.style.opacity = (0.2 + 0.8 * ratio).toFixed(2);
+    el.devilEmoji.style.filter = `saturate(${(0.15 + 0.85 * ratio).toFixed(2)}) brightness(${(0.4 + 0.6 * ratio).toFixed(2)})`;
+    el.devilEmoji.style.transform = `scale(${(0.7 + 0.3 * ratio).toFixed(2)})`;
+    el.heroEmoji.style.filter = `brightness(${(1 + 0.45 * bright).toFixed(2)}) drop-shadow(0 0 ${(8 + 34 * bright).toFixed(0)}px var(--orange))`;
+    el.heroEmoji.style.transform = `scale(${(1 + 0.18 * bright).toFixed(2)})`;
+
+    renderCard();
+
+    el.successCount.textContent = `설득 성공 ${state.successCount}번`;
+    el.highlightCount.textContent = `⭐ 명장면 ${state.highlightCount}`;
+    el.hitBtn.disabled = won;                 // 승리 중에는 적중 잠금(생명 음수 방지)
+    el.starBtn.disabled = won;
+
+    // 🛡 버티기: 최대 횟수 0이면 숨김, 상한 도달·승리 시 비활성
+    const shieldsLeft = Math.max(0, deck.maxShields - state.shieldsUsed);
+    el.shieldBtn.style.display = deck.maxShields > 0 ? '' : 'none';
+    el.shieldBtn.disabled = won || shieldsLeft <= 0;
+    el.shieldBtn.textContent = `🛡 악마 버티기 (${shieldsLeft})`;
+
+    el.undoBtn.disabled = state.history.length === 0; // 되돌릴 게 없으면 비활성
+
+    // 승리 오버레이
+    el.winOverlay.classList.toggle('show', won);
+  }
+
+  function renderHearts() {
+    el.hearts.innerHTML = '';
+    for (let i = 0; i < deck.totalLife; i++) {
+      const span = document.createElement('span');
+      const alive = i < state.life;           // 왼쪽부터 채워짐 → 오른쪽 끝부터 깨짐
+      span.className = 'heart' + (alive ? '' : ' broken');
+      span.textContent = alive ? '♥' : '♡';
+      el.hearts.appendChild(span);
+    }
+  }
+
+  function renderCard() {
+    const cards = deck.cards;
+    if (cards.length === 0) {
+      el.speechCard.classList.add('empty');
+      el.speechText.textContent = '유혹 카드가 없습니다. 설정(⚙) 또는 아래 ＋ 유혹 추가로 카드를 넣어 주세요.';
+      el.speechTag.hidden = true;
+      el.cardCount.textContent = '0 / 0';
+      el.prevCard.disabled = true;
+      el.nextCard.disabled = true;
+      return;
+    }
+    el.speechCard.classList.remove('empty');
+    state.cardIndex = Math.min(state.cardIndex, cards.length - 1);
+    const card = cards[state.cardIndex];
+    el.speechText.textContent = card.text;
+    if (card.tag && card.tag.trim()) { el.speechTag.hidden = false; el.speechTag.textContent = '#' + card.tag; }
+    else el.speechTag.hidden = true;
+    el.cardCount.textContent = `${state.cardIndex + 1} / ${cards.length}`;
+    el.prevCard.disabled = state.cardIndex === 0;
+    el.nextCard.disabled = state.cardIndex === cards.length - 1;
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  }
+
+  /* =========================================================================
+     게임 동작
+     ========================================================================= */
+  // 되돌리기용 스냅샷(적중·버티기·명장면 등 모든 기록 동작 직전에 push)
+  function pushHistory() {
+    state.history.push({
+      life: state.life, successCount: state.successCount,
+      highlightCount: state.highlightCount, shieldsUsed: state.shieldsUsed
+    });
+  }
+
+  function onHit() {
+    if (state.life <= 0) return; // 승리 중 잠금
+    pushHistory();
+    state.life -= 1;
+    state.successCount += 1;
+    render();
+    // 연출: 흔들림 + 날아가는 틸 하트 + 방금 깨진 하트 애니메이션
+    if (!reduced()) {
+      el.stage.classList.remove('shake'); void el.stage.offsetWidth; el.stage.classList.add('shake');
+      flyHeart();
+      const brokenHeart = el.hearts.children[state.life]; // 방금 깨진(오른쪽 끝) 하트
+      if (brokenHeart) { brokenHeart.classList.add('breaking'); brokenHeart.addEventListener('animationend', () => brokenHeart.classList.remove('breaking'), { once: true }); }
+    }
+    if (state.life <= 0) winBurst();
+  }
+
+  // 🛡 악마 버티기(옵션 3): 생명을 깎지 않고 한 턴 막아냄. 생명은 절대 회복되지 않으며 횟수 상한이 있음.
+  function onShield() {
+    if (state.life <= 0) return;                       // 승리 후 잠금
+    if (deck.maxShields <= 0) return;                  // 기능 꺼짐
+    if (state.shieldsUsed >= deck.maxShields) return;  // 상한 도달
+    pushHistory();
+    state.shieldsUsed += 1;
+    render();
+    shieldPop();
+    toast('🛡 악마가 버텼어요! 설득을 더 보강해 다시 도전하세요.');
+  }
+
+  // ⭐ 명장면 마커(옵션 2): 생명과 무관한 인정 카운터.
+  function onStar() {
+    if (state.life <= 0) return;
+    pushHistory();
+    state.highlightCount += 1;
+    render();
+    starPop();
+    toast('⭐ 명장면! 깊은 설득을 인정합니다.');
+  }
+
+  function onUndo() {
+    if (state.history.length === 0) return; // 되돌릴 게 없음
+    const snap = state.history.pop();
+    state.life = snap.life;
+    state.successCount = snap.successCount;
+    state.highlightCount = snap.highlightCount;
+    state.shieldsUsed = snap.shieldsUsed;
+    render();
+  }
+
+  function onRestart() {
+    state.life = deck.totalLife;
+    state.successCount = 0;
+    state.highlightCount = 0;
+    state.shieldsUsed = 0;
+    state.cardIndex = 0;
+    state.history = [];
+    render();
+  }
+
+  function prevCard() { if (state.cardIndex > 0) { state.cardIndex--; render(); } }
+  function nextCard() { if (state.cardIndex < deck.cards.length - 1) { state.cardIndex++; render(); } }
+
+  function quickAdd() {
+    const text = el.quickAddInput.value.trim();
+    if (!text) return;
+    deck.cards.push({ id: newId(), text, tag: '' });
+    saveDeck();
+    state.cardIndex = deck.cards.length - 1; // 추가한 카드로 이동
+    el.quickAddInput.value = '';
+    render();
+    toast('유혹 카드를 덱 맨 끝에 추가했습니다.');
+  }
+
+  /* ---- 연출 헬퍼 ---- */
+  function flyHeart() {
+    const b = el.hitBtn.getBoundingClientRect();
+    const d = el.devilEmoji.getBoundingClientRect();
+    const sx = b.left + b.width / 2, sy = b.top + b.height / 2;
+    const ex = d.left + d.width / 2, ey = d.top + d.height / 2;
+    const h = document.createElement('div');
+    h.className = 'fly-heart'; h.textContent = '♥';
+    h.style.left = sx + 'px'; h.style.top = sy + 'px';
+    h.style.setProperty('--dx', (ex - sx) + 'px');
+    h.style.setProperty('--dy', (ey - sy) + 'px');
+    document.body.appendChild(h);
+    h.addEventListener('animationend', () => h.remove(), { once: true });
+  }
+
+  // 대상 요소 위에 이모지를 띄우는 팝 연출(🛡 버티기, ⭐ 명장면 공용)
+  function popOver(target, glyph, cls) {
+    if (reduced()) return;
+    const r = target.getBoundingClientRect();
+    const p = document.createElement('div');
+    p.className = cls; p.textContent = glyph;
+    p.style.left = (r.left + r.width / 2) + 'px';
+    p.style.top = (r.top + r.height / 2) + 'px';
+    document.body.appendChild(p);
+    p.addEventListener('animationend', () => p.remove(), { once: true });
+  }
+  function shieldPop() { popOver(el.devilEmoji, '🛡', 'shield-pop'); } // 악마가 버티는 위치
+  function starPop() { popOver(el.starBtn, '⭐', 'star-pop'); }
+
+  function winBurst() {
+    if (reduced()) return;
+    for (let i = 0; i < 14; i++) {
+      const h = document.createElement('div');
+      h.className = 'burst-heart'; h.textContent = '♥';
+      h.style.left = (10 + Math.random() * 80) + 'vw';
+      h.style.bottom = '6vh';
+      h.style.animationDelay = (Math.random() * 0.6).toFixed(2) + 's';
+      document.body.appendChild(h);
+      h.addEventListener('animationend', () => h.remove(), { once: true });
+    }
+  }
+
+  /* =========================================================================
+     설정 모달
+     ========================================================================= */
+  function openSettings() { fillSettings(); el.settingsModal.classList.add('open'); }
+  function closeModals() { el.settingsModal.classList.remove('open'); el.helpModal.classList.remove('open'); }
+
+  function fillSettings() {
+    $('setTitle').value = deck.title;
+    $('setDevilName').value = deck.devilName;
+    $('setHeroName').value = deck.protagonist.name;
+    $('setLife').value = deck.totalLife;
+    $('setHitLabel').value = deck.hitLabel;
+    $('setMaxShields').value = deck.maxShields;
+    renderAvatarPalette();
+    renderCardRows();
+  }
+
+  function renderAvatarPalette() {
+    const wrap = $('avatarPalette');
+    wrap.innerHTML = '';
+    AVATARS.forEach(emo => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = emo;
+      if (emo === deck.protagonist.avatar) b.classList.add('selected');
+      b.addEventListener('click', () => {
+        deck.protagonist.avatar = emo;
+        saveDeck();
+        renderAvatarPalette();
+        render();
+      });
+      wrap.appendChild(b);
+    });
+  }
+
+  /* 기본 설정 입력 → 즉시 반영·저장 */
+  function bindSettingInputs() {
+    $('setTitle').addEventListener('input', e => { deck.title = e.target.value || '유혹의 악마'; saveDeck(); render(); });
+    $('setDevilName').addEventListener('input', e => { deck.devilName = e.target.value || '유혹의 악마'; saveDeck(); render(); });
+    $('setHeroName').addEventListener('input', e => { deck.protagonist.name = e.target.value || '주인공'; saveDeck(); render(); });
+    $('setHitLabel').addEventListener('input', e => { deck.hitLabel = e.target.value || '마음치료 적중!'; saveDeck(); render(); });
+    $('setLife').addEventListener('change', e => {
+      let v = Math.round(Number(e.target.value));
+      if (!Number.isFinite(v)) v = 5;
+      v = Math.min(9, Math.max(3, v));
+      e.target.value = v;
+      deck.totalLife = v;
+      saveDeck();
+      onRestart(); // 생명 수 변경 시 보스전 초기화(생명·되돌리기 리셋)
+    });
+    $('setMaxShields').addEventListener('change', e => {
+      let v = Math.round(Number(e.target.value));
+      if (!Number.isFinite(v)) v = 3;
+      v = Math.min(9, Math.max(0, v));
+      e.target.value = v;
+      deck.maxShields = v;
+      if (state.shieldsUsed > v) state.shieldsUsed = v; // 상한 낮추면 사용량 보정
+      saveDeck();
+      render();
+    });
+  }
+
+  /* 카드 관리 목록(라이브 편집) */
+  function renderCardRows() {
+    const wrap = $('cardRows');
+    wrap.innerHTML = '';
+    if (deck.cards.length === 0) {
+      const p = document.createElement('div');
+      p.className = 'empty-hint'; p.textContent = '아직 카드가 없습니다. 아래에서 추가하세요.';
+      wrap.appendChild(p);
+    }
+    deck.cards.forEach((card, i) => {
+      const row = document.createElement('div');
+      row.className = 'card-row';
+
+      const tin = document.createElement('input');
+      tin.type = 'text'; tin.value = card.text; tin.placeholder = '유혹 대사';
+      tin.addEventListener('input', e => { card.text = e.target.value; saveDeck(); render(); });
+
+      const gin = document.createElement('input');
+      gin.type = 'text'; gin.value = card.tag || ''; gin.placeholder = '꼬리표(선택)';
+      gin.addEventListener('input', e => { card.tag = e.target.value; saveDeck(); render(); });
+
+      const acts = document.createElement('div');
+      acts.className = 'row-actions';
+      acts.appendChild(mkBtn('↑', '위로', () => moveCard(i, -1), i === 0));
+      acts.appendChild(mkBtn('↓', '아래로', () => moveCard(i, 1), i === deck.cards.length - 1));
+      acts.appendChild(mkBtn('✕', '삭제', () => deleteCard(i)));
+
+      row.append(tin, gin, acts);
+      wrap.appendChild(row);
+    });
+
+    // 추가 행
+    const add = document.createElement('div');
+    add.className = 'card-row add';
+    const at = document.createElement('input'); at.type = 'text'; at.placeholder = '새 유혹 대사';
+    const ag = document.createElement('input'); ag.type = 'text'; ag.placeholder = '꼬리표(선택)';
+    const ab = document.createElement('div'); ab.className = 'row-actions';
+    const addBtn = document.createElement('button'); addBtn.textContent = '＋ 추가';
+    const doAdd = () => {
+      const text = at.value.trim(); if (!text) return;
+      deck.cards.push({ id: newId(), text, tag: ag.value.trim() });
+      saveDeck(); renderCardRows(); render();
+    };
+    addBtn.addEventListener('click', doAdd);
+    at.addEventListener('keydown', e => { if (e.key === 'Enter') doAdd(); });
+    ag.addEventListener('keydown', e => { if (e.key === 'Enter') doAdd(); });
+    ab.appendChild(addBtn);
+    add.append(at, ag, ab);
+    wrap.appendChild(add);
+  }
+
+  function mkBtn(label, title, fn, disabled) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = label; b.title = title;
+    if (disabled) b.disabled = true;
+    b.addEventListener('click', fn);
+    return b;
+  }
+
+  function moveCard(i, dir) {
+    const j = i + dir;
+    if (j < 0 || j >= deck.cards.length) return;
+    [deck.cards[i], deck.cards[j]] = [deck.cards[j], deck.cards[i]];
+    saveDeck(); renderCardRows(); render();
+  }
+  function deleteCard(i) {
+    deck.cards.splice(i, 1);
+    if (state.cardIndex >= deck.cards.length) state.cardIndex = Math.max(0, deck.cards.length - 1);
+    saveDeck(); renderCardRows(); render();
+  }
+
+  /* ---- JSON 입출력 ---- */
+  function exportDeck() {
+    const blob = new Blob([JSON.stringify(deck, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const safe = (deck.title || 'deck').replace(/[\\/:*?"<>|]/g, '_');
+    a.href = url; a.download = `${safe}.json`;
+    document.body.appendChild(a); a.click(); a.remove();
+    URL.revokeObjectURL(url);
+    toast('JSON 파일을 내보냈습니다.');
+  }
+
+  function importDeck(file) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const raw = JSON.parse(reader.result);
+        const next = validateImported(raw); // 실패 시 예외 → 기존 덱 유지
+        deck = next;
+        saveDeck();
+        state = makeFreshState();
+        fillSettings(); render();
+        toast('덱을 가져왔습니다.');
+      } catch (err) {
+        toast('가져오기 실패: ' + err.message, true);
+      }
+    };
+    reader.onerror = () => toast('파일을 읽지 못했습니다.', true);
+    reader.readAsText(file);
+  }
+
+  function loadSample() {
+    deck = sampleDeck();
+    saveDeck();
+    state = makeFreshState();
+    fillSettings(); render();
+    toast('샘플 덱(연우의 도전)을 불러왔습니다.');
+  }
+
+  /* ---- 토스트 ---- */
+  let toastTimer = null;
+  function toast(msg, isErr) {
+    el.toast.textContent = msg;
+    el.toast.classList.toggle('err', !!isErr);
+    el.toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.toast.classList.remove('show'), 2600);
+  }
+
+  /* ---- 전체화면 ---- */
+  function toggleFullscreen() {
+    if (!document.fullscreenElement) {
+      (document.documentElement.requestFullscreen || (() => {})).call(document.documentElement);
+    } else if (document.exitFullscreen) {
+      document.exitFullscreen();
+    }
+  }
+
+  /* =========================================================================
+     이벤트 바인딩
+     ========================================================================= */
+  el.hitBtn.addEventListener('click', onHit);
+  el.shieldBtn.addEventListener('click', onShield);
+  el.starBtn.addEventListener('click', onStar);
+  el.undoBtn.addEventListener('click', onUndo);
+  el.prevCard.addEventListener('click', prevCard);
+  el.nextCard.addEventListener('click', nextCard);
+  el.quickAddBtn.addEventListener('click', quickAdd);
+  el.quickAddInput.addEventListener('keydown', e => { if (e.key === 'Enter') quickAdd(); });
+  el.winRestart.addEventListener('click', onRestart);
+  $('winUndo').addEventListener('click', onUndo);
+
+  $('helpBtn').addEventListener('click', () => el.helpModal.classList.add('open'));
+  $('settingsBtn').addEventListener('click', openSettings);
+  $('fsBtn').addEventListener('click', toggleFullscreen);
+  document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', closeModals));
+  // 모달 바깥(어두운 영역) 클릭 시 닫기
+  [el.settingsModal, el.helpModal].forEach(m => m.addEventListener('click', e => { if (e.target === m) closeModals(); }));
+
+  $('exportBtn').addEventListener('click', exportDeck);
+  $('importBtn').addEventListener('click', () => $('importFile').click());
+  $('importFile').addEventListener('change', e => { if (e.target.files[0]) importDeck(e.target.files[0]); e.target.value = ''; });
+  $('sampleBtn').addEventListener('click', loadSample);
+
+  bindSettingInputs();
+
+  /* 단축키(입력칸 포커스·모달 열림 시 게임 단축키 잠금) */
+  document.addEventListener('keydown', e => {
+    const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
+    const typing = tag === 'input' || tag === 'textarea';
+    const modalOpen = el.settingsModal.classList.contains('open') || el.helpModal.classList.contains('open');
+
+    if (e.code === 'Escape') { if (modalOpen) closeModals(); return; }
+    if (typing || modalOpen) return; // 타이핑·모달 중에는 게임 단축키 무시
+
+    switch (e.code) {
+      case 'Space': e.preventDefault(); onHit(); break;
+      case 'KeyS': onShield(); break;
+      case 'KeyM': onStar(); break;
+      case 'Backspace': e.preventDefault(); onUndo(); break;
+      case 'ArrowLeft': prevCard(); break;
+      case 'ArrowRight': nextCard(); break;
+      case 'KeyR': onRestart(); break;
+      case 'KeyF': toggleFullscreen(); break;
+    }
+  });
+
+  /* ---- 시작 ---- */
+  render();
+</script>
+</body>
+</html>

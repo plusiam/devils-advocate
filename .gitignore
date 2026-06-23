@@ -1,0 +1,8 @@
+# macOS
+.DS_Store
+
+# Claude Code 로컬 세션 설정(공개 금지)
+.claude/
+
+# 로컬 테스트 산출물
+.playwright-mcp/
